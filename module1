@@ -1,0 +1,548 @@
+
+Option Explicit
+
+' =========================
+' NARZĘDZIA
+' =========================
+
+Sub WyczyśćPanel()
+    With Sheets("Wyszukiwarka")
+        .Range("B6:B40").ClearContents          ' karta pacjenta
+   .Range("B42:B44").ClearContents          ' karta pacjenta
+
+        .Range("F4:F6").ClearContents           ' wezwanie: STATUS / DATA / POWÓD
+        .Range("E9:G1000").ClearContents       ' historia badań
+    End With
+End Sub
+Sub WyczyśćPanelCalyform()
+    With Sheets("Wyszukiwarka")
+        .Range("B4:B40").ClearContents          ' karta pacjenta
+   .Range("B42:B44").ClearContents          ' karta pacjenta
+
+        .Range("F4:F6").ClearContents           ' wezwanie: STATUS / DATA / POWÓD
+        .Range("E9:G1000").ClearContents       ' historia badań
+    End With
+End Sub
+
+Function PeselPoprawny(p As String) As Boolean
+    PeselPoprawny = (Len(p) = 11 And IsNumeric(p))
+End Function
+
+Function PeselIstnieje(p As String) As Boolean
+    Dim ws As Worksheet, i As Long
+    Set ws = Sheets("Pacjentki")
+
+    For i = 2 To ws.Cells(ws.Rows.Count, 1).End(xlUp).Row
+        If ws.Cells(i, 1).Value = p Then
+            PeselIstnieje = True
+            Exit Function
+        End If
+    Next i
+End Function
+
+Function RenderHistoriaBadan(p As String, startRow As Long) As Long
+
+    Dim wsA As Worksheet, wsB As Worksheet
+    Dim r As Long, i As Long
+
+    Set wsA = Sheets("Wyszukiwarka")
+    Set wsB = Sheets("Historia_Badań")
+
+    wsA.Cells(startRow, 5).Value = "HISTORIA BADAŃ"
+    wsA.Cells(startRow, 5).Font.Bold = True
+
+    wsA.Cells(startRow + 1, 5).Value = "Data"
+    wsA.Cells(startRow + 1, 6).Value = "Badanie"
+    wsA.Cells(startRow + 1, 7).Value = "Notatka"
+
+    r = startRow + 2
+
+    For i = 2 To wsB.Cells(wsB.Rows.Count, 1).End(xlUp).Row
+        If wsB.Cells(i, 1).Value = p Then
+            wsA.Cells(r, 5).Value = wsB.Cells(i, 3).Value
+            wsA.Cells(r, 6).Value = wsB.Cells(i, 2).Value
+            wsA.Cells(r, 7).Value = wsB.Cells(i, 4).Value
+            r = r + 1
+        End If
+    Next i
+
+    RenderHistoriaBadan = r - 1
+
+End Function
+
+Function RenderHistoriaPoloznicza(p As String, startRow As Long) As Long
+
+    Dim wsA As Worksheet, wsH As Worksheet
+    Dim r As Long, i As Long
+
+    Set wsA = Sheets("Wyszukiwarka")
+    Set wsH = Sheets("Historia_Poloznicza")
+
+    wsA.Cells(startRow, 5).Value = "HISTORIA POŁOŻNICZA"
+    wsA.Cells(startRow, 5).Font.Bold = True
+
+    wsA.Cells(startRow + 1, 5).Value = "Data"
+    wsA.Cells(startRow + 1, 6).Value = "Zdarzenie"
+    wsA.Cells(startRow + 1, 7).Value = "Notatka"
+
+    r = startRow + 2
+
+    For i = 2 To wsH.Cells(wsH.Rows.Count, 1).End(xlUp).Row
+        If wsH.Cells(i, 1).Value = p Then
+            wsA.Cells(r, 5).Value = wsH.Cells(i, 3).Value
+            wsA.Cells(r, 6).Value = wsH.Cells(i, 2).Value
+            wsA.Cells(r, 7).Value = wsH.Cells(i, 4).Value
+            r = r + 1
+        End If
+    Next i
+
+    RenderHistoriaPoloznicza = r - 1
+
+End Function
+
+Function RenderHistoriaGinekologiczna(p As String, startRow As Long) As Long
+
+    Dim wsA As Worksheet, wsH As Worksheet
+    Dim r As Long, i As Long
+
+    Set wsA = Sheets("Wyszukiwarka")
+    Set wsH = Sheets("Historia_Ginekologiczna")
+
+    wsA.Cells(startRow, 5).Value = "HISTORIA GINEKOLOGICZNA"
+    wsA.Cells(startRow, 5).Font.Bold = True
+
+    wsA.Cells(startRow + 1, 5).Value = "Data"
+    wsA.Cells(startRow + 1, 6).Value = "Zabieg"
+    wsA.Cells(startRow + 1, 7).Value = "Notatka"
+
+    r = startRow + 2
+
+    For i = 2 To wsH.Cells(wsH.Rows.Count, 1).End(xlUp).Row
+        If wsH.Cells(i, 1).Value = p Then
+            wsA.Cells(r, 5).Value = wsH.Cells(i, 3).Value
+            wsA.Cells(r, 6).Value = wsH.Cells(i, 2).Value
+            wsA.Cells(r, 7).Value = wsH.Cells(i, 4).Value
+            r = r + 1
+        End If
+    Next i
+
+    RenderHistoriaGinekologiczna = r - 1
+
+End Function
+
+' =========================
+' WEZWANIA – POBIERANIE
+' =========================
+
+Function PobierzWezwanie(p As String, _
+                         ByRef powod As String, _
+                         ByRef dataWezwania As Variant) As Boolean
+
+    Dim ws As Worksheet, i As Long
+    Set ws = Sheets("Wezwania")
+
+    powod = ""
+    dataWezwania = ""
+
+    For i = 2 To ws.Cells(ws.Rows.Count, 1).End(xlUp).Row
+        If ws.Cells(i, 1).Value = p Then
+            powod = ws.Cells(i, 2).Value
+            dataWezwania = ws.Cells(i, 3).Value
+            PobierzWezwanie = True
+            Exit Function
+        End If
+    Next i
+
+    PobierzWezwanie = False
+End Function
+
+' =========================
+' WYSZUKIWANIE PACJENTKI
+' =========================
+
+Sub SprawdzPESEL()
+
+    Dim wsP As Worksheet, wsA As Worksheet, wsB As Worksheet
+    Dim p As String, i As Long, r As Long
+    Dim powodWezwania As String, dataWezwania As Variant
+
+    Set wsP = Sheets("Pacjentki")
+    Set wsA = Sheets("Wyszukiwarka")
+    Set wsB = Sheets("Historia_Badań")
+
+    Call WyczyśćPanel
+
+    p = CStr(wsA.Range("B4").Value)
+
+    If Not PeselPoprawny(p) Then
+        MsgBox "Nieprawidłowy PESEL.", vbCritical
+        Exit Sub
+    End If
+
+    If Not PeselIstnieje(p) Then
+        MsgBox "Pacjentka nie istnieje – możesz ją dodać.", vbInformation
+        Exit Sub
+    End If
+
+    ' Dane pacjentki (A–C NIETKNIĘTE)
+    For i = 2 To wsP.Cells(wsP.Rows.Count, 1).End(xlUp).Row
+        If wsP.Cells(i, 1).Value = p Then
+            wsA.Range("B6").Value = wsP.Cells(i, 2).Value
+            wsA.Range("B7").Value = wsP.Cells(i, 3).Value
+            wsA.Range("B8").Value = wsP.Cells(i, 4).Value
+            wsA.Range("B9").Value = wsP.Cells(i, 5).Value
+            wsA.Range("B10").Value = wsP.Cells(i, 6).Value
+            wsA.Range("B11").Value = wsP.Cells(i, 7).Value
+            wsA.Range("B12").Value = wsP.Cells(i, 8).Value
+            wsA.Range("B14").Value = wsP.Cells(i, 9).Value
+            wsA.Range("B15").Value = wsP.Cells(i, 10).Value
+            wsA.Range("B42").Value = wsP.Cells(i, 11).Value
+            Exit For
+        End If
+    Next i
+
+    ' WEZWANIE – KOLUMNA F
+    If PobierzWezwanie(p, powodWezwania, dataWezwania) Then
+        wsA.Range("F4").Value = "Pacjentka wezwana"
+        wsA.Range("F5").Value = dataWezwania
+        wsA.Range("F6").Value = powodWezwania
+    Else
+        wsA.Range("F4").Value = "Brak wezwania"
+    End If
+
+       Dim rowCursor As Long
+    
+    rowCursor = 9
+    rowCursor = RenderHistoriaBadan(p, rowCursor)
+    rowCursor = RenderHistoriaPoloznicza(p, rowCursor + 2)
+    rowCursor = RenderHistoriaGinekologiczna(p, rowCursor + 2)
+    Call SprawdzKwalifikacjeHPV(p)
+
+
+End Sub
+Sub DodajZdarzeniePoloznicze()
+
+    Dim ws As Worksheet, wsA As Worksheet, r As Long
+    Set ws = Sheets("Historia_Poloznicza")
+    Set wsA = Sheets("Wyszukiwarka")
+
+    If wsA.Range("B6").Value = "" Then
+        MsgBox "Najpierw wybierz pacjentkę.", vbExclamation
+        Exit Sub
+    End If
+
+    If Trim(wsA.Range("B27").Value) = "" _
+    Or Trim(wsA.Range("B28").Value) = "" Then
+        MsgBox "Uzupełnij wymagane pola: zdarzenie i data.", vbExclamation
+        Exit Sub
+    End If
+
+    r = ws.Cells(ws.Rows.Count, 1).End(xlUp).Row + 1
+
+    ws.Cells(r, 1).Value = wsA.Range("B4").Value
+    ws.Cells(r, 2).Value = wsA.Range("B27").Value
+    ws.Cells(r, 3).Value = wsA.Range("B28").Value
+    ws.Cells(r, 4).Value = wsA.Range("B29").Value
+
+    Call SprawdzPESEL
+
+End Sub
+
+
+Sub DodajZdarzenieGinekologiczne()
+
+    Dim ws As Worksheet, wsA As Worksheet, r As Long
+    Set ws = Sheets("Historia_Ginekologiczna")
+    Set wsA = Sheets("Wyszukiwarka")
+
+    If Trim(wsA.Range("B33").Value) = "" _
+    Or Trim(wsA.Range("B34").Value) = "" Then
+        MsgBox "Uzupełnij wymagane pola: zabieg i data.", vbExclamation
+        Exit Sub
+    End If
+
+    r = ws.Cells(ws.Rows.Count, 1).End(xlUp).Row + 1
+
+    ws.Cells(r, 1).Value = wsA.Range("B4").Value
+    ws.Cells(r, 2).Value = wsA.Range("B33").Value
+    ws.Cells(r, 3).Value = wsA.Range("B34").Value
+    ws.Cells(r, 4).Value = wsA.Range("B35").Value
+
+    Call SprawdzPESEL
+
+End Sub
+
+
+' =========================
+' PACJENTKA
+' =========================
+
+Sub DodajPacjentke()
+
+    Dim wsP As Worksheet, wsA As Worksheet, r As Long, p As String
+    Set wsP = Sheets("Pacjentki")
+    Set wsA = Sheets("Wyszukiwarka")
+
+    p = CStr(wsA.Range("B4").Value)
+
+    If Not PeselPoprawny(p) Then
+        MsgBox "Nieprawidłowy PESEL.", vbCritical
+        Exit Sub
+    End If
+
+    If PeselIstnieje(p) Then
+        MsgBox "Pacjentka już istnieje.", vbInformation
+        Exit Sub
+    End If
+
+    If WorksheetFunction.CountBlank(wsA.Range("B6:B10")) > 0 Then
+        MsgBox "Uzupełnij wszystkie dane pacjentki.", vbExclamation
+        Exit Sub
+    End If
+
+    r = wsP.Cells(wsP.Rows.Count, 1).End(xlUp).Row + 1
+
+    wsP.Cells(r, 1).NumberFormat = "@"
+    wsP.Cells(r, 1).Value = p
+    wsP.Cells(r, 2).Value = wsA.Range("B6").Value
+    wsP.Cells(r, 3).Value = wsA.Range("B7").Value
+    wsP.Cells(r, 4).Value = wsA.Range("B8").Value
+    wsP.Cells(r, 5).Value = wsA.Range("B9").Value
+    wsP.Cells(r, 6).Value = wsA.Range("B9").Value
+    wsP.Cells(r, 7).Value = wsA.Range("B10").Value
+    wsP.Cells(r, 8).Value = wsA.Range("B11").Value
+    wsP.Cells(r, 9).Value = wsA.Range("B12").Value
+    wsP.Cells(r, 10).Value = wsA.Range("B14").Value
+    wsP.Cells(r, 11).Value = wsA.Range("B15").Value
+    wsP.Cells(r, 12).Value = wsA.Range("B42").Value
+    
+
+    MsgBox "Pacjentka została dodana.", vbInformation
+End Sub
+
+Sub AktualizujPacjentke()
+
+    Dim wsP As Worksheet, wsA As Worksheet
+    Dim i As Long, p As String, zmiana As Boolean
+
+    Set wsP = Sheets("Pacjentki")
+    Set wsA = Sheets("Wyszukiwarka")
+
+    p = CStr(wsA.Range("B4").Value)
+
+    If Not PeselIstnieje(p) Then
+        MsgBox "Pacjentka nie istnieje.", vbExclamation
+        Exit Sub
+    End If
+
+    For i = 2 To wsP.Cells(wsP.Rows.Count, 1).End(xlUp).Row
+        If wsP.Cells(i, 1).Value = p Then
+
+            zmiana = False
+
+            If wsP.Cells(i, 2).Value <> wsA.Range("B6").Value Then wsP.Cells(i, 2).Value = wsA.Range("B6").Value: zmiana = True
+            If wsP.Cells(i, 3).Value <> wsA.Range("B7").Value Then wsP.Cells(i, 3).Value = wsA.Range("B7").Value: zmiana = True
+            If wsP.Cells(i, 4).Value <> wsA.Range("B8").Value Then wsP.Cells(i, 4).Value = wsA.Range("B8").Value: zmiana = True
+            If wsP.Cells(i, 5).Value <> wsA.Range("B9").Value Then wsP.Cells(i, 5).Value = wsA.Range("B9").Value: zmiana = True
+            If wsP.Cells(i, 6).Value <> wsA.Range("B10").Value Then wsP.Cells(i, 6).Value = wsA.Range("B10").Value: zmiana = True
+            If wsP.Cells(i, 7).Value <> wsA.Range("B11").Value Then wsP.Cells(i, 7).Value = wsA.Range("B11").Value: zmiana = True
+            If wsP.Cells(i, 8).Value <> wsA.Range("B12").Value Then wsP.Cells(i, 8).Value = wsA.Range("B12").Value: zmiana = True
+            If wsP.Cells(i, 9).Value <> wsA.Range("B14").Value Then wsP.Cells(i, 9).Value = wsA.Range("B14").Value: zmiana = True
+            If wsP.Cells(i, 10).Value <> wsA.Range("B15").Value Then wsP.Cells(i, 10).Value = wsA.Range("B15").Value: zmiana = True
+            If wsP.Cells(i, 11).Value <> wsA.Range("B42").Value Then wsP.Cells(i, 11).Value = wsA.Range("B42").Value: zmiana = True
+
+            If zmiana Then
+                MsgBox "Rekord pacjentki został zaktualizowany.", vbInformation
+            Else
+                MsgBox "Nie wykryto żadnych zmian.", vbInformation
+            End If
+
+            Exit Sub
+        End If
+    Next i
+End Sub
+
+' =========================
+' BADANIA
+' =========================
+
+Sub DodajBadanie()
+
+    Dim wsB As Worksheet, wsA As Worksheet, r As Long
+
+    Set wsB = Sheets("Historia_Badań")
+    Set wsA = Sheets("Wyszukiwarka")
+
+    If wsA.Range("B6").Value = "" Then
+        MsgBox "Najpierw wybierz pacjentkę.", vbExclamation
+        Exit Sub
+    End If
+
+    If wsA.Range("B21").Value = "" Or wsA.Range("B22").Value = "" Then
+        MsgBox "Uzupełnij badanie i datę.", vbExclamation
+        Exit Sub
+    End If
+
+    r = wsB.Cells(wsB.Rows.Count, 1).End(xlUp).Row + 1
+
+    wsB.Cells(r, 1).Value = wsA.Range("B4").Value
+    wsB.Cells(r, 2).Value = wsA.Range("B21").Value
+    wsB.Cells(r, 3).Value = wsA.Range("B22").Value
+    wsB.Cells(r, 4).Value = wsA.Range("B23").Value
+
+    wsA.Range("B21:B23").ClearContents
+    Call SprawdzPESEL
+End Sub
+
+' =========================
+' WEZWANIA
+' =========================
+
+Sub DodajWezwanie()
+
+    Dim wsW As Worksheet, wsA As Worksheet, r As Long
+    Set wsW = Sheets("Wezwania")
+    Set wsA = Sheets("Wyszukiwarka")
+
+    If wsA.Range("B6").Value = "" Then
+        MsgBox "Najpierw wybierz pacjentkę.", vbExclamation
+        Exit Sub
+    End If
+
+    If wsA.Range("B38").Value = "" Or wsA.Range("B39").Value = "" Then
+        MsgBox "Uzupełnij powód i datę wezwania.", vbExclamation
+        Exit Sub
+    End If
+
+    If PobierzWezwanie(wsA.Range("B4").Value, "", "") Then
+        MsgBox "Pacjentka ma już wezwanie.", vbInformation
+        Exit Sub
+    End If
+
+    r = wsW.Cells(wsW.Rows.Count, 1).End(xlUp).Row + 1
+    wsW.Cells(r, 1).Value = wsA.Range("B4").Value
+    wsW.Cells(r, 2).Value = wsA.Range("B38").Value
+    wsW.Cells(r, 3).Value = wsA.Range("B39").Value
+
+    MsgBox "Wezwanie dodane.", vbInformation
+    Call SprawdzPESEL
+End Sub
+
+Sub UsunWezwanie()
+
+    Dim wsW As Worksheet, i As Long, p As String
+    Set wsW = Sheets("Wezwania")
+
+    p = CStr(Sheets("Wyszukiwarka").Range("B4").Value)
+
+    For i = wsW.Cells(wsW.Rows.Count, 1).End(xlUp).Row To 2 Step -1
+        If wsW.Cells(i, 1).Value = p Then
+            wsW.Rows(i).Delete
+            MsgBox "Wezwanie usunięte.", vbInformation
+            Call SprawdzPESEL
+            Exit Sub
+        End If
+    Next i
+
+    MsgBox "Brak wezwania do usunięcia.", vbInformation
+End Sub
+
+Sub SprawdzKwalifikacjeHPV(pesel As String)
+
+    Dim wsA As Worksheet
+    Dim wsH As Worksheet
+    Dim dataUrodzenia As Variant
+    Dim wiek As Long
+    Dim i As Long
+    Dim dzis As Date
+
+    Dim dataHPV As Date
+    Dim dataSIMP As Date
+    Dim maHPV As Boolean
+    Dim maSIMP As Boolean
+
+    Set wsA = Sheets("Wyszukiwarka")
+    Set wsH = Sheets("Historia_Badań")
+
+    dzis = Date
+    wsA.Range("B19").Value = ""
+
+    ' -------------------------
+    ' WIEK
+    ' -------------------------
+    dataUrodzenia = wsA.Range("B8").Value
+
+    If Not IsDate(dataUrodzenia) Then
+        wsA.Range("B19").Value = "Brak poprawnej daty urodzenia."
+        Exit Sub
+    End If
+
+    wiek = Year(dzis) - Year(dataUrodzenia)
+    If dzis < DateSerial(Year(dzis), Month(dataUrodzenia), Day(dataUrodzenia)) Then
+        wiek = wiek - 1
+    End If
+
+    If wiek < 25 Or wiek >= 65 Then
+        wsA.Range("B19").Value = "Pacjentka nie spełnia warunków wiekowych do badania HPV."
+        Exit Sub
+    End If
+
+    ' -------------------------
+    ' SZUKANIE HISTORII
+    ' -------------------------
+    maHPV = False
+    maSIMP = False
+
+    For i = 2 To wsH.Cells(wsH.Rows.Count, 1).End(xlUp).Row
+        If wsH.Cells(i, 1).Value = pesel Then
+
+            ' Badanie HPV
+            If LCase(wsH.Cells(i, 2).Value) Like "*hpv*" Then
+                If IsDate(wsH.Cells(i, 3).Value) Then
+                    If Not maHPV Or wsH.Cells(i, 3).Value > dataHPV Then
+                        dataHPV = wsH.Cells(i, 3).Value
+                        maHPV = True
+                    End If
+                End If
+            End If
+
+            ' Badanie SIMP
+            If LCase(wsH.Cells(i, 2).Value) Like "*simp*" Then
+                If IsDate(wsH.Cells(i, 3).Value) Then
+                    If Not maSIMP Or wsH.Cells(i, 3).Value > dataSIMP Then
+                        dataSIMP = wsH.Cells(i, 3).Value
+                        maSIMP = True
+                    End If
+                End If
+            End If
+
+        End If
+    Next i
+
+    ' -------------------------
+    ' DECYZJA
+    ' -------------------------
+    If maHPV Then
+        If DateAdd("yyyy", 5, dataHPV) >= dzis Then
+            wsA.Range("B19").Value = _
+                "Pacjentka posiada aktualne badanie HPV – ważne do: " & _
+                Format(DateAdd("yyyy", 5, dataHPV), "dd.mm.yyyy")
+            Exit Sub
+        End If
+    End If
+
+    If maSIMP Then
+        If DateAdd("yyyy", 3, dataSIMP) >= dzis Then
+            wsA.Range("B19").Value = _
+                "Pacjentka posiada aktualne badanie SIMP – ważne do: " & _
+                Format(DateAdd("yyyy", 3, dataSIMP), "dd.mm.yyyy")
+            Exit Sub
+        End If
+    End If
+
+    ' -------------------------
+    ' KWALIFIKACJA
+    ' -------------------------
+    wsA.Range("B19").Value = "Pacjentka kwalifikuje się do badania HPV."
+
+End Sub
